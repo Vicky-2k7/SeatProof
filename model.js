@@ -13,7 +13,7 @@ self.onmessage=async({data:{purpose,evidence}})=>{
    })
   }
   postMessage({running:true})
-  const result=await generator([{role:'user',content:purpose+' Use only these facts: '+evidence+' Write one short sentence.'}],{max_new_tokens:65,do_sample:false,repetition_penalty:1.15})
+  const result=await generator([{role:'user',content:'Context: '+evidence.slice(0,180)+'\n'+purpose+' Output the question only. No numbers.'}],{max_new_tokens:42,do_sample:false,repetition_penalty:1.15})
   const text=result[0].generated_text.at(-1).content.trim()
   if(!text)throw Error()
   postMessage({text})

@@ -184,7 +184,7 @@ function cloudReview(root,app,read,load,summary,title){
   if(remote){
    method.textContent=''
    message.textContent='Loading SmolLM2 on this device…';const finding=app==='TraceCaption'&&evidence.split('Stale claim • ')[1]?.split('. Margin')[0]
-   response=await localModel(finding?'Rephrase the chart result. Keep the exact label, rank and percentage.':rules[app][0],finding||evidence)
+   response=await localModel(finding?'Rephrase the chart result. Keep the exact label, rank and percentage.':('Rewrite this request as one brief question: '+rules[app][1]),finding||evidence)
    kind='Free AI · SmolLM2'
   }else{
    const [purpose,question]=rules[app]
@@ -218,9 +218,12 @@ function cloudReview(root,app,read,load,summary,title){
      return 'The generated wording failed the evidence check. Review the calculated caption instead.'
     }
    }
-   if(invented||/https?:\/\//i.test(response.text)){
-    method.textContent='Draft withheld'
-    return 'The model added a number or link. Check the evidence before retrying.'
+   const words=rules[app][1].toLowerCase().match(/[a-z]{4,}/g)||[]
+   const overlap=words.filter(x=>response.text.toLowerCase().includes(x)).length
+   if(invented||/https?:\/\/|sorry|unable to|cannot|as an ai|can't|deliveries|i don't/i.test(response.text)||response.text.length>260||(!response.text.endsWith('?')&&overlap<2)||overlap===0){
+    answer.value=rules[app][1]+'\n\nEvidence to review:\n'+evidence
+    method.textContent='Local template · AI suggestion withheld'
+    return 'The draft failed the relevance or evidence check. Review this template instead.'
    }
   }
   method.textContent=kind;answer.value=response.text
