@@ -1,0 +1,62 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>SeatProof</title><style>*{box-sizing:border-box}body{background:#f2f6f8;color:#102b42;font:18px/1.45 system-ui;margin:4% auto;padding:0 5%;max-width:1260px}b{color:#006456}h1{font-size:clamp(28px,4vw,48px);line-height:1.13}main{display:grid;grid-template-columns:1fr 1fr;gap:24px}section{background:white;padding:24px;border-radius:16px;min-width:0}section+section{background:#123148;color:white}input,textarea,button{font:inherit;width:100%;padding:12px;border:1px solid #8296a2;border-radius:7px;margin:8px 0 18px}textarea{height:145px;font:16px/1.5 monospace}button{background:#006456;color:white;width:auto;cursor:pointer}output{white-space:pre-line;overflow-wrap:anywhere;font-size:21px}small{color:#476278}@media(max-width:780px){main{display:block}section{margin-bottom:10px}}</style><b>SeatProof　 /　 LOCAL PROTOTYPE</b><h1>Can every student reach an exam seat?</h1><main><section><label>Closed room IDs or none<input value="C"></label><label>Student code, acceptable rooms in preference order<textarea>P01,A,B
+P02,A
+P03,C</textarea></label><button>Reset example</button> <button id="export">Save review</button><br><label>Load local rows (.txt or .csv)<input type="file" accept=".txt,.csv" id="openFile"></label></section><section><h2>Review queue</h2><output aria-live="polite"></output></section></main><p>Enter one seat code per available place. A move chain can free a constrained seat. Use anonymous codes only.</p><small>Illustrative records • Local processing • Check the evidence before acting</small><script>
+const tokens=s=>s.toLowerCase().match(/[a-z0-9]+/g)||[]
+function predict(s,examples){let a=new Set(tokens(s)),best=['unknown',0];for(let [label,lines] of Object.entries(examples))for(let line of lines){let b=new Set(tokens(line)),score=[...b].filter(x=>a.has(x)).length/Math.sqrt(b.size*a.size);if(score>best[1])best=[label,score]}return best}
+function solve(key,rows){if(rows.length>300||rows.some(r=>r.some(x=>!x)))throw Error('Use up to 300 complete rows.');let blocked=key.split(',').map(x=>x.trim()),owners=new Map(),users=new Map(rows.map(([p,...seats])=>[p,seats.filter(s=>s&&!blocked.includes(s))]));if(users.size!==rows.length||rows.some(r=>!r[0]||r.length<2))throw Error('Use one unique student per row.')
+function place(p,seen){for(let s of users.get(p))if(!seen.has(s)){seen.add(s);if(!owners.has(s)||place(owners.get(s),seen)){owners.set(s,p);return true}}return false}
+for(let p of users.keys())place(p,new Set())
+return owners.size+' of '+users.size+' assigned\n'+[...users.keys()].map(p=>p+' → '+([...owners].find(x=>x[1]===p)?.[0]||'unassigned • verify alternatives')).join('\n')}
+let a=document.querySelector('input'),b=document.querySelector('textarea'),out=document.querySelector('output')
+function run(){try{if(b.value.length>50000||b.value.split('\n').length>500||a.value.length>500)throw Error('Maximum 500 rows, 50,000 characters and 500 characters in the first field.');if(!a.value.trim()||!b.value.trim())throw Error('Missing input');out.textContent=solve(a.value.trim(),b.value.trim().split(/\n/).map(l=>l.split(',').map(x=>x.trim())))}catch(e){out.textContent=e.message}}
+document.oninput=run;document.querySelector('button').onclick=()=>{a.value=a.defaultValue;b.value=b.defaultValue;run()};run()
+document.querySelector('#openFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>50000){alert('Limit 50 KB');e.target.value='';return}b.value=await f.text();e.target.value='';run()}
+document.querySelector('#export').onclick=()=>{let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([document.title+' review\n'+a.value+'\n'+out.innerText],{type:'text/plain'}));link.download=document.title+'-review.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)}
+</script><style>.work{padding:22px;background:white;color:#152d44;margin:24px 0;border:1px solid #cddde0;border-radius:16px;overflow-wrap:anywhere}.work h2{font-size:22px;margin:14px 0 8px}.work p{font-size:16px;white-space:pre-line}.work button,.work a{display:inline-block;margin:8px 10px 8px 0;font-size:16px}.work a{color:#005651}.work input,.work textarea{display:block;max-width:100%;width:100%;box-sizing:border-box}.work button:disabled{opacity:.55}.work [hidden]{display:none}.work [role=status]{color:#85370d}.work span{display:block;margin-top:12px}</style><script>;(()=>{
+const by=id=>document.getElementById(id),make=(tag,text)=>{let x=document.createElement(tag);x.textContent=text;return x}
+const dates=[...document.querySelectorAll('input[type=date]')],life=dates.length>0
+const fields=life?dates:[a,b],result=document.querySelector('output')
+const snap=()=>fields.map(x=>x.value),render=()=>fields[0].dispatchEvent(new Event('input',{bubbles:true}))
+const card=make('article','')
+card.className='work';document.body.append(card)
+const add=x=>(card.append(x),x),heading=t=>add(make('h2',t)),note=t=>add(make('p',t)),button=(t,fn)=>{let el=add(make('button',t));el.onclick=async()=>{el.disabled=true;try{await fn()}catch(e){notice.textContent='Action failed. Check the input or connection and try again.'}finally{el.disabled=false}};return el}
+const field=(labelText,val='')=>{let lab=add(make('label',labelText)),el=make('input','');el.value=val;lab.append(el);return el}
+const notice=add(make('div',''));notice.setAttribute('role','status')
+card.addEventListener('input',e=>e.stopPropagation())
+const api=async(url,opts)=>{let r=await fetch(url,opts);if(!r.ok)throw Error(String(r.status));return r.json()}
+const external=(label,url)=>{let link=add(make('a',label));link.href=url;link.target='_blank';link.rel='noopener noreferrer';return link}
+
+heading('Reseating audit')
+note('Calculate the change in assigned students if each closed seat becomes available. Use anonymized identifiers.')
+let audit=note('')
+button('Compare reopenings',()=>{
+ let rows=b.value.trim().split(/\n/).map(s=>s.split(',').map(v=>v.trim())),blocked=a.value.split(',').map(s=>s.trim()).filter(x=>x&&x!=='none')
+ if(rows.length>300||blocked.length>50)throw Error()
+ let score=ids=>parseInt(solve(ids.join(',')||'none',rows)),base=score(blocked)
+ audit.textContent=blocked.map(x=>'Restore '+x+' → '+(score(blocked.filter(s=>s!==x))-base)+' additional assignments').join(' • ')||'No closed seats.'
+})
+document.addEventListener('input',()=>audit.textContent='');document.querySelector('button').addEventListener('click',()=>audit.textContent='')
+
+heading('Saved reviews')
+note('Save on this browser only. Anyone using this browser profile can open saved inputs. Avoid sensitive data on shared devices.')
+let db
+const list=add(make('div','')),save=button('Save on device',async()=>{if(!db)return
+let record={date:Date.now(),values:snap(),summary:result.innerText}
+let tx=db.transaction('reviews','readwrite');tx.objectStore('reviews').add(record);tx.oncomplete=refresh;tx.onabort=()=>notice.textContent='Save failed. Check storage space.'})
+save.disabled=true
+function refresh(){
+ let q=db.transaction('reviews').objectStore('reviews').getAll()
+ q.onsuccess=()=>{list.replaceChildren();for(let entry of q.result.reverse()){
+ let line=make('div',''),load=make('button','Restore'),remove=make('button','Delete')
+ line.append(make('span',new Date(entry.date).toLocaleString()+' · '+entry.summary.slice(0,62)),load,remove)
+ load.onclick=()=>{fields.forEach((el,i)=>el.value=entry.values[i]);render();notice.textContent='Inputs restored and recalculated. Verify any previous decision again.'}
+ remove.onclick=()=>{let tx=db.transaction('reviews','readwrite');tx.objectStore('reviews').delete(entry.date);tx.oncomplete=refresh}
+ list.append(line)
+ }}
+}
+try{let req=indexedDB.open(document.title+'-history',1)
+req.onupgradeneeded=()=>req.result.createObjectStore('reviews',{keyPath:'date'})
+req.onsuccess=()=>{db=req.result;save.disabled=false;refresh()}
+req.onerror=()=>notice.textContent='Device storage unavailable. You can still run a review.'}catch{save.disabled=true}
+})()
+</script></html>
